@@ -1,0 +1,58 @@
+// RuntimeLens database schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  binaries    Binary[]
+  files       ProjectFile[]
+}
+
+model Binary {
+  id        String   @id @default(cuid())
+  name      String
+  size      Int
+  path      String?
+  createdAt DateTime @default(now())
+
+  projectId String
+  project   Project  @relation(
+    fields: [projectId],
+    references: [id],
+    onDelete: Cascade
+  )
+}
+
+model ProjectFile {
+  id        String   @id @default(cuid())
+  path      String
+  name      String
+  language  String
+  content   String
+  size      Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projectId String
+  project   Project  @relation(
+    fields: [projectId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@unique([projectId, path])
+  @@index([projectId])
+}
