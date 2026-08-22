@@ -18,15 +18,20 @@ type ProjectPageProps = {
   }>;
 };
 
+type BinaryFile = {
+  id: string;
+  name: string;
+  size: number;
+  createdAt: Date;
+};
+
 export default async function ProjectPage({
   params,
 }: ProjectPageProps) {
   const { id } = await params;
 
   const project = await prisma.project.findUnique({
-    where: {
-      id,
-    },
+    where: { id },
     include: {
       binaries: {
         orderBy: {
@@ -40,170 +45,201 @@ export default async function ProjectPage({
     notFound();
   }
 
+  const binaryCount = project.binaries.length;
+  const hasBinaries = binaryCount > 0;
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
-      {/* Header */}
-      <header className="border-b border-zinc-800">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 text-sm text-zinc-500 transition hover:text-zinc-200"
-          >
-            <ArrowLeft size={16} />
-            Back to projects
-          </Link>
+      <ProjectHeader />
 
-          <Link
-            href="/"
-            className="flex items-center gap-2 text-sm font-semibold text-zinc-200"
-          >
-            <Binary size={17} />
-            RuntimeLens
-          </Link>
-        </div>
-      </header>
-
-      {/* Main */}
       <section className="mx-auto max-w-7xl px-6 py-10">
-        {/* Project Header */}
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
-          <div className="flex gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900">
-              <FolderOpen
-                size={21}
-                className="text-zinc-400"
-              />
-            </div>
+        <ProjectOverview
+          name={project.name}
+          description={project.description}
+          projectId={project.id}
+        />
 
-            <div>
-              <p className="text-xs uppercase tracking-[0.15em] text-zinc-600">
-                Project
-              </p>
+        <ProjectStats binaryCount={binaryCount} />
 
-              <h1 className="mt-1 text-3xl font-semibold tracking-tight text-zinc-100">
-                {project.name}
-              </h1>
+        <BinarySection
+          binaries={project.binaries}
+          projectId={project.id}
+          hasBinaries={hasBinaries}
+        />
 
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
-                {project.description ||
-                  "No description provided for this project."}
-              </p>
-            </div>
-          </div>
-
-          <BinaryUpload projectId={project.id} />
-        </div>
-
-        {/* Stats */}
-        <div className="mt-10 grid gap-4 sm:grid-cols-3">
-          <InfoCard
-            label="Binaries"
-            value={project.binaries.length}
-          />
-
-          <InfoCard
-            label="Analysis"
-            value={
-              project.binaries.length > 0
-                ? "Available"
-                : "Not started"
-            }
-          />
-
-          <InfoCard
-            label="Project status"
-            value="Ready"
-          />
-        </div>
-
-        {/* Binary Section */}
-        <div className="mt-10">
-          <div className="mb-4 flex items-end justify-between">
-            <div>
-              <h2 className="text-sm font-medium text-zinc-300">
-                Binary files
-              </h2>
-
-              <p className="mt-1 text-xs leading-5 text-zinc-600">
-                Executables and libraries attached to this
-                project.
-              </p>
-            </div>
-
-            <span className="text-xs text-zinc-600">
-              {project.binaries.length}{" "}
-              {project.binaries.length === 1
-                ? "file"
-                : "files"}
-            </span>
-          </div>
-
-          {project.binaries.length === 0 ? (
-            <EmptyBinaryState
-              projectId={project.id}
-            />
-          ) : (
-            <div className="space-y-4">
-              {project.binaries.map((binary) => (
-                <BinaryCard
-                  key={binary.id}
-                  binary={binary}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Source Code Workspace */}
-        <div className="mt-12">
-          <div className="mb-4">
-            <p className="text-xs uppercase tracking-[0.15em] text-zinc-600">
-              Developer workspace
-            </p>
-
-            <h2 className="mt-1 text-lg font-medium text-zinc-200">
-              Source code
-            </h2>
-
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-600">
-              Upload individual source files or an entire
-              project folder. Inspect files, edit code, and
-              run a static code review.
-            </p>
-          </div>
-
-          <ProjectCodeWorkspace
-            projectId={project.id}
-          />
-        </div>
+        <SourceCodeSection projectId={project.id} />
       </section>
     </main>
   );
 }
 
-/* ---------------------------------- */
-/* Binary Card */
-/* ---------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* Header                                                                     */
+/* -------------------------------------------------------------------------- */
+
+function ProjectHeader() {
+  return (
+    <header className="border-b border-zinc-800">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-2 text-sm text-zinc-500 transition hover:text-zinc-200"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to projects
+        </Link>
+
+        <Link
+          href="/"
+          className="flex items-center gap-2 text-sm font-semibold text-zinc-200"
+        >
+          <Binary size={17} aria-hidden="true" />
+          RuntimeLens
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Project Overview                                                            */
+/* -------------------------------------------------------------------------- */
+
+function ProjectOverview({
+  name,
+  description,
+  projectId,
+}: {
+  name: string;
+  description: string | null;
+  projectId: string;
+}) {
+  return (
+    <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
+      <div className="flex min-w-0 gap-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900">
+          <FolderOpen
+            size={21}
+            className="text-zinc-400"
+            aria-hidden="true"
+          />
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-xs uppercase tracking-[0.15em] text-zinc-600">
+            Project
+          </p>
+
+          <h1 className="mt-1 truncate text-3xl font-semibold tracking-tight">
+            {name}
+          </h1>
+
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
+            {description?.trim() ||
+              "No description provided for this project."}
+          </p>
+        </div>
+      </div>
+
+      <BinaryUpload projectId={projectId} />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Stats                                                                       */
+/* -------------------------------------------------------------------------- */
+
+function ProjectStats({
+  binaryCount,
+}: {
+  binaryCount: number;
+}) {
+  const stats = [
+    {
+      label: "Binaries",
+      value: binaryCount,
+    },
+    {
+      label: "Analysis",
+      value: binaryCount > 0 ? "Available" : "Not started",
+    },
+    {
+      label: "Project status",
+      value: "Ready",
+    },
+  ];
+
+  return (
+    <div className="mt-10 grid gap-4 sm:grid-cols-3">
+      {stats.map((stat) => (
+        <InfoCard
+          key={stat.label}
+          label={stat.label}
+          value={stat.value}
+        />
+      ))}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Binary Section                                                              */
+/* -------------------------------------------------------------------------- */
+
+function BinarySection({
+  binaries,
+  projectId,
+  hasBinaries,
+}: {
+  binaries: BinaryFile[];
+  projectId: string;
+  hasBinaries: boolean;
+}) {
+  return (
+    <section className="mt-10">
+      <SectionHeader
+        eyebrow="Runtime analysis"
+        title="Binary files"
+        description="Executables and libraries attached to this project."
+        count={binaries.length}
+        countLabel="file"
+      />
+
+      {hasBinaries ? (
+        <div className="space-y-4">
+          {binaries.map((binary) => (
+            <BinaryCard
+              key={binary.id}
+              binary={binary}
+            />
+          ))}
+        </div>
+      ) : (
+        <EmptyBinaryState projectId={projectId} />
+      )}
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Binary Card                                                                 */
+/* -------------------------------------------------------------------------- */
 
 function BinaryCard({
   binary,
 }: {
-  binary: {
-    id: string;
-    name: string;
-    size: number;
-    createdAt: Date;
-  };
+  binary: BinaryFile;
 }) {
   return (
     <article className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/30">
-      {/* File Header */}
       <div className="flex flex-col justify-between gap-4 border-b border-zinc-800 px-5 py-5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950">
             <FileCode2
               size={19}
               className="text-zinc-400"
+              aria-hidden="true"
             />
           </div>
 
@@ -213,12 +249,8 @@ function BinaryCard({
             </h3>
 
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
-              <span>
-                {formatBytes(binary.size)}
-              </span>
-
-              <span>•</span>
-
+              <span>{formatBytes(binary.size)}</span>
+              <span aria-hidden="true">•</span>
               <span>
                 Added {formatDate(binary.createdAt)}
               </span>
@@ -231,16 +263,15 @@ function BinaryCard({
         </span>
       </div>
 
-      {/* Analysis */}
       <div className="px-5 py-5">
-        <div className="mb-3">
+        <div className="mb-4">
           <p className="text-xs uppercase tracking-wider text-zinc-600">
             Static analysis
           </p>
 
-          <p className="mt-1 text-xs text-zinc-600">
-            Detect binary format, architecture, sections and
-            readable strings.
+          <p className="mt-1 text-xs leading-5 text-zinc-600">
+            Inspect binary format, architecture, sections,
+            and readable strings.
           </p>
         </div>
 
@@ -250,9 +281,9 @@ function BinaryCard({
   );
 }
 
-/* ---------------------------------- */
-/* Empty Binary State */
-/* ---------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* Empty State                                                                 */
+/* -------------------------------------------------------------------------- */
 
 function EmptyBinaryState({
   projectId,
@@ -265,6 +296,7 @@ function EmptyBinaryState({
         <FileCode2
           size={21}
           className="text-zinc-500"
+          aria-hidden="true"
         />
       </div>
 
@@ -273,22 +305,95 @@ function EmptyBinaryState({
       </h3>
 
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-500">
-        Upload an executable or library to begin inspecting
-        its runtime structure and dependencies.
+        Upload an executable or library to inspect its
+        runtime structure and metadata.
       </p>
 
       <div className="mt-6 flex justify-center">
-        <BinaryUpload
-          projectId={projectId}
-        />
+        <BinaryUpload projectId={projectId} />
       </div>
     </div>
   );
 }
 
-/* ---------------------------------- */
-/* Info Card */
-/* ---------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* Source Code Section                                                         */
+/* -------------------------------------------------------------------------- */
+
+function SourceCodeSection({
+  projectId,
+}: {
+  projectId: string;
+}) {
+  return (
+    <section className="mt-12">
+      <div className="mb-4">
+        <p className="text-xs uppercase tracking-[0.15em] text-zinc-600">
+          Developer workspace
+        </p>
+
+        <h2 className="mt-1 text-lg font-medium text-zinc-200">
+          Source code
+        </h2>
+
+        <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-600">
+          Upload source files or an entire project folder.
+          Inspect files, edit code, and run static analysis.
+        </p>
+      </div>
+
+      <ProjectCodeWorkspace projectId={projectId} />
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Section Header                                                              */
+/* -------------------------------------------------------------------------- */
+
+function SectionHeader({
+  eyebrow,
+  title,
+  description,
+  count,
+  countLabel,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  count: number;
+  countLabel: string;
+}) {
+  const label = count === 1
+    ? countLabel
+    : `${countLabel}s`;
+
+  return (
+    <div className="mb-4 flex items-end justify-between gap-4">
+      <div>
+        <p className="text-xs uppercase tracking-[0.15em] text-zinc-600">
+          {eyebrow}
+        </p>
+
+        <h2 className="mt-1 text-sm font-medium text-zinc-300">
+          {title}
+        </h2>
+
+        <p className="mt-1 text-xs leading-5 text-zinc-600">
+          {description}
+        </p>
+      </div>
+
+      <span className="shrink-0 text-xs text-zinc-600">
+        {count} {label}
+      </span>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Info Card                                                                   */
+/* -------------------------------------------------------------------------- */
 
 function InfoCard({
   label,
@@ -310,37 +415,28 @@ function InfoCard({
   );
 }
 
-/* ---------------------------------- */
-/* Helpers */
-/* ---------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* Helpers                                                                     */
+/* -------------------------------------------------------------------------- */
 
 function formatBytes(bytes: number) {
-  if (bytes === 0) {
+  if (bytes <= 0) {
     return "0 B";
   }
 
-  const units = [
-    "B",
-    "KB",
-    "MB",
-    "GB",
-  ];
-
+  const units = ["B", "KB", "MB", "GB"];
   const index = Math.min(
-    Math.floor(
-      Math.log(bytes) / Math.log(1024),
-    ),
+    Math.floor(Math.log(bytes) / Math.log(1024)),
     units.length - 1,
   );
 
-  return `${(
-    bytes /
-    1024 ** index
-  ).toFixed(1)} ${units[index]}`;
+  const value = bytes / 1024 ** index;
+
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
